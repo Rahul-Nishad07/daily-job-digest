@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 const apiKey = process.env.GEMINI_API_KEY;
-const gmailUser = process.env.GMAIL_USER;
+const mailUser = process.env.GMAIL_USER;
 const gmailPass = process.env.GMAIL_PASS;
 const recipientEmail = process.env.RECIPIENT_EMAIL || gmailUser;
 
