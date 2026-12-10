@@ -50,6 +50,31 @@ Rules:
 - Keep descriptions concise, concrete, and informative.
 `.trim();
 
+const fallbackDigest = {
+  quotaFallback: true,
+  jobs: [],
+  searchLinks: [
+    {
+      label: "LinkedIn — React Native / TypeScript / Node.js / PostgreSQL",
+      url: "https://www.linkedin.com/jobs/search/?keywords=React%20Native%20TypeScript%20Node.js%20PostgreSQL"
+    },
+    {
+      label: "Naukri — Full Stack React & Node Jobs (India)",
+      url: "https://www.naukri.com/full-stack-react-developer-jobs"
+    },
+    {
+      label: "Jobstreet Singapore — React Native & Remote Roles",
+      url: "https://sg.jobstreet.com/react-native-remote-jobs"
+    },
+    {
+      label: "Indeed — React Native & Full Stack Openings",
+      url: "https://www.indeed.com/jobs?q=React+Native+TypeScript+Node+PostgreSQL"
+    }
+  ]
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function extractJsonObject(text) {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -62,22 +87,40 @@ function extractJsonObject(text) {
 const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 let parsed = null;
 let lastError = null;
+let hitQuota = false;
 
 for (const model of models) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }]
-    })
-  });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }]
+      })
+    });
 
-  if (res.ok) {
+    if (res.status === 429) {
+      hitQuota = true;
+      lastError = new Error(`Gemini ${model} quota/rate limit (429): ${await res.text()}`);
+      if (attempt < 2) {
+        await sleep(3000);
+        continue;
+      }
+      break;
+    }
+
+    if (!res.ok) {
+      lastError = new Error(
+        `Gemini request failed on ${model} (${res.status}): ${await res.text()}`
+      );
+      break;
+    }
+
     const data = await res.json();
     const rawText = (data?.candidates?.[0]?.content?.parts || [])
       .filter((p) => !p.thought && typeof p.text === "string")
@@ -97,14 +140,16 @@ for (const model of models) {
         `Failed to parse JSON from ${model}: ${err.message}\nRaw: ${rawText.slice(0, 400)}`
       );
     }
-  } else {
-    lastError = new Error(
-      `Gemini request failed on ${model} (${res.status}): ${await res.text()}`
-    );
+    break;
   }
+
+  if (parsed) break;
 }
 
-if (!parsed) {
+if (!parsed && hitQuota) {
+  console.warn("Gemini API returned 429 quota limit; sending fallback search links email.");
+  parsed = fallbackDigest;
+} else if (!parsed) {
   throw lastError || new Error("No structured job results returned.");
 }
 
@@ -115,7 +160,7 @@ const escapeHtml = (str = "") =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-const jobCardsHtml = parsed.jobs
+const jobCardsHtml = (parsed.jobs || [])
   .map((job) => {
     const skills = Array.isArray(job.stack) ? job.stack.map(escapeHtml).join(" · ") : "";
     const safeUrl = /^https?:\/\//i.test(job.url || "") ? escapeHtml(job.url) : "";
@@ -158,6 +203,14 @@ const jobCardsHtml = parsed.jobs
   })
   .join("");
 
+const quotaNoticeHtml = parsed.quotaFallback
+  ? `
+    <div style="border:1px solid #fcd34d;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:8px;font-size:13px;margin-bottom:16px;">
+      Gemini API quota (HTTP 429) was reached for this run, so direct job-board links for your stack and locations are included below.
+    </div>
+  `
+  : "";
+
 const searchLinksHtml =
   Array.isArray(parsed.searchLinks) && parsed.searchLinks.length
     ? `
@@ -182,21 +235,25 @@ const htmlBody = `
     <p style="margin:0 0 18px 0;font-size:13px;color:#64748b;">${escapeHtml(
       today
     )} &bull; React Native, Expo, TypeScript, React, Node.js, Python, SQL Server, PostgreSQL &amp; ERP</p>
+    ${quotaNoticeHtml}
     ${jobCardsHtml}
     ${searchLinksHtml}
   </div>
 `;
 
-const plainTextBody = parsed.jobs
-  .map(
-    (job, idx) =>
-      `${idx + 1}. ${job.title} — ${job.company || "Company"} (${job.location || "Remote"})\n` +
-      `   Posted: ${job.posted || "Recent"}\n` +
-      `   Stack: ${(job.stack || []).join(", ")}\n` +
-      `   ${job.description || ""}\n` +
-      `   Link: ${job.url || "N/A"}`
-  )
-  .join("\n\n");
+const plainTextBody = parsed.quotaFallback
+  ? `Daily Developer Job Digest (${today})\nGemini API quota (429) was reached; use these search links:\n` +
+    (parsed.searchLinks || []).map((s) => `- ${s.label}: ${s.url}`).join("\n")
+  : parsed.jobs
+      .map(
+        (job, idx) =>
+          `${idx + 1}. ${job.title} — ${job.company || "Company"} (${job.location || "Remote"})\n` +
+          `   Posted: ${job.posted || "Recent"}\n` +
+          `   Stack: ${(job.stack || []).join(", ")}\n` +
+          `   ${job.description || ""}\n` +
+          `   Link: ${job.url || "N/A"}`
+      )
+      .join("\n\n");
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -206,12 +263,16 @@ const transporter = nodemailer.createTransport({
   }
 });
 
+const subjectText = parsed.quotaFallback
+  ? `Daily Dev Job Digest (${today}) — Search Links`
+  : `Daily Dev Job Digest (${today}) — ${parsed.jobs.length} Roles`;
+
 await transporter.sendMail({
   from: `"Daily Dev Job Digest" <${gmailUser}>`,
   to: recipientEmail,
-  subject: `Daily Dev Job Digest (${today}) — ${parsed.jobs.length} Roles`,
+  subject: subjectText,
   text: plainTextBody,
   html: htmlBody
 });
 
-console.log(`Email sent to ${recipientEmail} with ${parsed.jobs.length} jobs.`);
+console.log(`Email sent to ${recipientEmail} (${parsed.jobs.length} jobs).`);
