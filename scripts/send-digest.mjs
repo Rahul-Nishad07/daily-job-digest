@@ -59,7 +59,7 @@ function extractJsonObject(text) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const models = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 let parsed = null;
 let lastError = null;
 
