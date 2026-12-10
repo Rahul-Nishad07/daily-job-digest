@@ -1,4 +1,4 @@
-send-digest.mjs its code import nodemailer from "nodemailer";
+import nodemailer from "nodemailer";
 
 const apiKey = process.env.GEMINI_API_KEY;
 const mailUser = process.env.GMAIL_USER;
