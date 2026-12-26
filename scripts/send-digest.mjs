@@ -19,42 +19,173 @@ const today = new Date().toLocaleDateString("en-US", {
 });
 
 const defaultDisclaimer =
-  "Search results do not provide a live, verified past-24-hour feed with exact posting timestamps or confirmed open/closed status for every opening requested, so treat the leads below as active listings to verify directly on each board before applying.";
+  "Active software developer, React Native, full-stack, and ERP leads from the latest search pass (verify posting freshness and open status on each board before applying). Search results do not provide a live, verified past-24-hour feed with exact posting timestamps or confirmed open/closed status for every opening requested.";
 
 const defaultGapsNote =
-  "Verify any missing city-specific (Raipur, Noida, Hyderabad, Pune, Gurugram), international (Singapore, US, Canada), or stack-specific (SQL Server, PostgreSQL, Enterprise ERP) listings directly on the portals below.";
+  "Verify Raipur, Singapore, Canada, and stack-specific SQL Server / PostgreSQL / Enterprise ERP openings directly on the portals below.";
 
 const defaultFilterChecklist = [
   {
     region: "India (Hyderabad, Pune, Raipur, Gurugram, Noida, Remote)",
     portal: "Naukri & Indeed React Native/Expo",
-    portalUrl: "https://www.naukri.com/reactnative-jobs",
+    portalUrl: "https://www.naukri.com/typescript-jobs",
     filter: "Set freshness to 1 day; filter by city, ERP, PostgreSQL, or SQL Server."
   },
   {
     region: "Singapore (Remote & Hybrid)",
-    portal: "Indeed SG Remote React Native",
-    portalUrl: "https://sg.indeed.com/q-react-native-developer-l-remote-jobs.html",
+    portal: "Naukri Singapore Full-Stack",
+    portalUrl: "https://www.naukri.com/full-stack-developer-jobs-in-singapore",
     filter: "Sort by newest listing date and filter Remote / Hybrid."
   },
   {
     region: "US, Canada & Global Remote",
-    portal: "Instahyre, LinkedIn & Indeed",
-    portalUrl: "https://www.instahyre.com/remote-python-full-stack-developer-jobs/?page=3",
+    portal: "Weekday US Full-Stack & Boards",
+    portalUrl: "https://www.weekday.works/jobs/full-stack-developer-jobs-in-usa-4",
     filter: 'Query ("React Native" OR "Expo") AND ("TypeScript" OR "Node.js" OR "Python") with Past 24 hours.'
   }
 ];
 
+const curatedFallbackJobs = [
+  {
+    title: "Frontend Developer (React/Next.js + TypeScript + Tailwind CSS)",
+    company: "Plux Infosystems Noida",
+    location: "Noida",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React", "Next.js", "TypeScript", "Tailwind CSS"],
+    description: "Frontend role building TypeScript and React/Next.js interfaces.",
+    url: "https://www.naukri.com/typescript-jobs"
+  },
+  {
+    title: "Middle Frontend Engineer (React, TypeScript) #6188",
+    company: "N-iX LTD",
+    location: "Remote",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React", "TypeScript"],
+    description: "Remote frontend engineering opening focused on React and TypeScript.",
+    url: "https://www.naukri.com/typescript-jobs"
+  },
+  {
+    title: "Frontend Engineer (React.js, TypeScript, GitHub)",
+    company: "Infosys",
+    location: "Hybrid: Hyderabad, Pune, Bengaluru; 6–11 Yrs",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React.js", "TypeScript", "GitHub"],
+    description: "Hybrid enterprise frontend engineering role.",
+    url: "https://www.naukri.com/typescript-jobs"
+  },
+  {
+    title: "React Native Mobile App Developer",
+    company: "CT Software",
+    location: "Gurugram",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React Native", "JavaScript", "TypeScript", "Expo"],
+    description: "Mobile app development covering React Native, Expo/CLI workflows, and APIs.",
+    url: "https://in.indeed.com/q-react-native-expo-jobs.html"
+  },
+  {
+    title: "React Native Developer",
+    company: "KikBak Financial",
+    location: "Gurugram",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React Native", "Android", "iOS"],
+    description: "Cross-platform React Native engineering and maintenance.",
+    url: "https://in.indeed.com/q-react-native-expo-jobs.html"
+  },
+  {
+    title: "FE Developer | React Native",
+    company: "Photon / Fiserv",
+    location: "Hybrid Remote, India; 3–6 yrs",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React Native", "TypeScript"],
+    description: "Hybrid remote React Native role for scalable mobile applications.",
+    url: "https://in.indeed.com/q-react-native-expo-jobs.html"
+  },
+  {
+    title: "Mobile Engineer - React Native (100% Remote)",
+    company: "Tether Operations Limited",
+    location: "Bengaluru / Remote",
+    group: "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+    posted: "Unverified snapshot",
+    stack: ["React Native", "Mobile"],
+    description: "Remote React Native engineer working on native integrations and release builds.",
+    url: "https://in.indeed.com/q-react-native-expo-jobs.html"
+  },
+  {
+    title: "Staff Engineer, ERP / ERP Dynamics",
+    company: "Nagarro",
+    location: "Remote",
+    group: "Enterprise ERP & Database-Adjacent",
+    posted: "Unverified snapshot",
+    stack: ["Enterprise ERP", "Dynamics"],
+    description: "Enterprise ERP engineering and customization.",
+    url: "https://in.indeed.com/q-erp-software-developer-jobs.html"
+  },
+  {
+    title: "Application Developer – IFS Cloud",
+    company: "Wilhelmsen",
+    location: "Remote",
+    group: "Enterprise ERP & Database-Adjacent",
+    posted: "Unverified snapshot",
+    stack: ["IFS Cloud", "ERP"],
+    description: "Enterprise application development within IFS Cloud.",
+    url: "https://in.indeed.com/q-erp-software-developer-jobs.html"
+  },
+  {
+    title: "Odoo / Python Developer – ERPNext & Frappe",
+    company: "Tridots Tech",
+    location: "Chennai",
+    group: "Enterprise ERP & Database-Adjacent",
+    posted: "Unverified snapshot",
+    stack: ["Python", "Odoo", "ERPNext", "Frappe"],
+    description: "Python-based ERP implementation and module customization.",
+    url: "https://in.indeed.com/q-erp-software-developer-jobs.html"
+  },
+  {
+    title: "Senior Full-Stack Engineer (Node.js/NestJS/React.js)",
+    company: "Curotec",
+    location: "Remote, US",
+    group: "US & Global Remote",
+    posted: "Unverified snapshot",
+    stack: ["Node.js", "NestJS", "React.js", "PostgreSQL"],
+    description: "Remote full-stack JavaScript/TypeScript engineering.",
+    url: "https://www.indeed.com/q-nodejs-postgresql-l-remote-jobs.html"
+  },
+  {
+    title: "Backend Engineer (Node.js & Python)",
+    company: "Deepshot Labs",
+    location: "Remote",
+    group: "US & Global Remote",
+    posted: "Unverified snapshot",
+    stack: ["Node.js", "Python", "PostgreSQL"],
+    description: "Backend API and service development across Node.js and Python.",
+    url: "https://www.indeed.com/q-nodejs-postgresql-l-remote-jobs.html"
+  },
+  {
+    title: "PostgreSQL Database DevOps Engineer",
+    company: "Pennant Solutions Group",
+    location: "Remote, US",
+    group: "US & Global Remote",
+    posted: "Unverified snapshot",
+    stack: ["PostgreSQL", "DevOps"],
+    description: "PostgreSQL operations, migrations, and automation.",
+    url: "https://www.indeed.com/q-nodejs-postgresql-l-remote-jobs.html"
+  }
+];
+
 const fallbackSearchLinks = [
-  { label: "Naukri — React Native Jobs", url: "https://www.naukri.com/react-native-jobs" },
-  { label: "Naukri — Full Stack React Jobs", url: "https://www.naukri.com/full-stack-react-developer-jobs" },
-  { label: "Indeed India — React Native & Expo", url: "https://in.indeed.com/q-react-native-expo-jobs.html" },
-  { label: "Jobstreet Singapore — React Native Remote", url: "https://sg.jobstreet.com/react-native-remote-jobs" },
-  { label: "Arc.dev — Remote React Native", url: "https://arc.dev/remote-jobs/react-native" }
+  { label: "Naukri TypeScript / React Native", url: "https://www.naukri.com/typescript-jobs" },
+  { label: "Naukri Singapore Full-Stack", url: "https://www.naukri.com/full-stack-developer-jobs-in-singapore" },
+  { label: "US Full-Stack", url: "https://www.weekday.works/jobs/full-stack-developer-jobs-in-usa-4" }
 ];
 
 const prompt = `
-Today's date is ${today}. Search the web for recent software developer job openings posted in the last 1–3 days matching this tech stack and locations:
+Today's date is ${today}. Search the web for recent software developer job openings matching this tech stack and locations:
 - Tech Stack: React Native, Expo, TypeScript, JavaScript, React, Node.js, Python, SQL Server, PostgreSQL, Enterprise ERP.
 - Locations: India (Hyderabad, Pune, Raipur, Gurugram, Noida, Remote), Singapore, United States, Canada.
 
@@ -65,14 +196,15 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema:
     {
       "title": "Exact Job Title",
       "company": "Company Name",
-      "location": "City, Country (Remote/Hybrid/Onsite)",
-      "posted": "When posted (e.g., 1 day ago / Today / Unverified)",
+      "location": "City / Hybrid / Remote details",
+      "group": "India (Hyderabad, Pune, Gurugram, Noida & Remote) | Enterprise ERP & Database-Adjacent | US & Global Remote",
+      "posted": "When posted or Unverified",
       "stack": ["Matched skills"],
-      "description": "2-3 sentence summary of the role, responsibilities, and key requirements.",
+      "description": "1-2 sentence summary of the role and requirements.",
       "url": "Direct URL from search results"
     }
   ],
-  "gapsNote": "Briefly note any requested regions (Raipur, Noida, Singapore, US, Canada) or stack items (SQL Server, PostgreSQL, ERP) without verified individual roles in this pass.",
+  "gapsNote": "Briefly note any missing cities (Raipur, Noida, Hyderabad, Pune, Gurugram), countries (Singapore, US, Canada), or stack items (SQL Server, PostgreSQL, ERP).",
   "filterChecklist": [
     {
       "region": "Target region",
@@ -83,16 +215,14 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema:
   ],
   "searchLinks": [
     {
-      "label": "Platform & Region label",
+      "label": "Label (e.g. Naukri TypeScript / React Native)",
       "url": "Direct job board search URL"
     }
   ]
 }
 
 Rules:
-- Include 8 to 12 real, verifiable job openings found via Google Search across India, Singapore, US, and Canada.
-- Never invent or guess URLs; use only URLs returned in search results or valid job-board search query URLs.
-- Keep descriptions concise, concrete, and informative.
+- Include 8 to 13 real job openings found via Google Search with real company names; never invent URLs.
 `.trim();
 
 const extractJsonObject = (text) => {
@@ -109,9 +239,31 @@ const extractJsonObject = (text) => {
   }
 };
 
+const normalizeGroup = (job) => {
+  const raw = String(job.group || "").toLowerCase();
+  const stackText = `${job.title || ""} ${(job.stack || []).join(" ")}`.toLowerCase();
+  const locText = String(job.location || "").toLowerCase();
+
+  if (raw.includes("erp") || stackText.includes("erp") || stackText.includes("odoo") || stackText.includes("ifs")) {
+    return "Enterprise ERP & Database-Adjacent";
+  }
+  if (
+    raw.includes("us") ||
+    raw.includes("global") ||
+    raw.includes("canada") ||
+    raw.includes("singapore") ||
+    locText.includes(", us") ||
+    locText.includes("canada") ||
+    locText.includes("singapore")
+  ) {
+    return "US & Global Remote";
+  }
+  return "India (Hyderabad, Pune, Gurugram, Noida & Remote)";
+};
+
 const models = ["gemini-3.6-flash", "gemini-3.5-flash"];
+const errors = [];
 let parsed = null;
-let lastError = null;
 
 for (const model of models) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -127,7 +279,7 @@ for (const model of models) {
 
     if (!res.ok) {
       const bodyText = await res.text();
-      lastError = new Error(`Gemini request failed on ${model} (${res.status}): ${bodyText.slice(0, 300)}`);
+      errors.push(`${model} (${res.status}): ${bodyText.slice(0, 180)}`);
       continue;
     }
 
@@ -142,7 +294,7 @@ for (const model of models) {
     if (Array.isArray(candidate?.jobs) && candidate.jobs.length > 0) {
       parsed = {
         disclaimer: candidate.disclaimer || defaultDisclaimer,
-        jobs: candidate.jobs,
+        jobs: candidate.jobs.map((job) => ({ ...job, group: normalizeGroup(job) })),
         gapsNote: candidate.gapsNote || defaultGapsNote,
         filterChecklist:
           Array.isArray(candidate.filterChecklist) && candidate.filterChecklist.length
@@ -156,22 +308,23 @@ for (const model of models) {
       };
       break;
     }
-    lastError = new Error(`Model ${model} returned empty jobs array.`);
+    errors.push(`${model}: empty jobs array`);
   } catch (err) {
-    lastError = err;
+    errors.push(`${model}: ${err.message}`);
   }
 }
 
 if (!parsed) {
-  console.warn(`Falling back to portal digest: ${lastError?.message || "Unknown Gemini error"}`);
+  const summary = errors.join(" | ") || "Unknown Gemini error";
+  console.warn(`Falling back to curated snapshot digest: ${summary}`);
   parsed = {
     disclaimer: defaultDisclaimer,
-    jobs: [],
-    gapsNote: defaultGapsNote,
+    jobs: curatedFallbackJobs,
+    gapsNote: `${defaultGapsNote} (Fallback snapshot used due to API quota/error: ${summary})`,
     filterChecklist: defaultFilterChecklist,
     searchLinks: fallbackSearchLinks,
     degraded: true,
-    errorNote: lastError?.message || "Gemini API quota or transient error."
+    errorNote: summary
   };
 }
 
@@ -182,56 +335,52 @@ const escapeHtml = (str = "") =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-const jobCardsHtml = parsed.jobs
-  .map((job) => {
-    const skills = Array.isArray(job.stack) ? job.stack.map(escapeHtml).join(" · ") : "";
-    const safeUrl = /^https?:\/\//i.test(job.url || "") ? escapeHtml(job.url) : "";
+const groupOrder = [
+  "India (Hyderabad, Pune, Gurugram, Noida & Remote)",
+  "Enterprise ERP & Database-Adjacent",
+  "US & Global Remote"
+];
+
+const groupedJobsHtml = groupOrder
+  .map((groupName) => {
+    const items = parsed.jobs.filter((job) => normalizeGroup(job) === groupName);
+    if (!items.length) return "";
+
+    const rowsHtml = items
+      .map((job) => {
+        const safeUrl = /^https?:\/\//i.test(job.url || "") ? escapeHtml(job.url) : "";
+        const skills = Array.isArray(job.stack) && job.stack.length
+          ? ` <span style="color:#475569;">[${escapeHtml(job.stack.join(", "))}]</span>`
+          : "";
+        return `
+          <li style="margin-bottom:10px;line-height:1.5;">
+            <strong>${escapeHtml(job.title || "Role")}</strong>
+            &mdash; <strong>${escapeHtml(job.company || "Company")}</strong>
+            ${job.location ? ` (${escapeHtml(job.location)})` : ""}
+            ${safeUrl ? ` &middot; <a href="${safeUrl}" style="color:#1d4ed8;">${safeUrl}</a>` : ""}
+            ${skills}
+            ${job.description ? `<div style="font-size:12.5px;color:#475569;margin-top:2px;">${escapeHtml(job.description)}</div>` : ""}
+          </li>
+        `;
+      })
+      .join("");
+
     return `
-      <div style="border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:14px;background:#ffffff;">
-        <div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:4px;">
-          ${safeUrl ? `<a href="${safeUrl}" style="color:#1d4ed8;text-decoration:none;">${escapeHtml(job.title)}</a>` : escapeHtml(job.title)}
-        </div>
-        <div style="font-size:13px;color:#475569;margin-bottom:8px;">
-          <strong>${escapeHtml(job.company)}</strong> &bull; ${escapeHtml(job.location)}
-          ${job.posted ? ` &bull; <span style="color:#059669;">${escapeHtml(job.posted)}</span>` : ""}
-        </div>
-        ${skills ? `<div style="font-size:12px;color:#334155;background:#f1f5f9;display:inline-block;padding:4px 8px;border-radius:6px;margin-bottom:10px;">${skills}</div>` : ""}
-        <p style="font-size:14px;line-height:1.5;color:#1e293b;margin:0 0 10px 0;">
-          ${escapeHtml(job.description)}
-        </p>
-        ${safeUrl ? `<a href="${safeUrl}" style="font-size:13px;font-weight:600;color:#1d4ed8;text-decoration:none;">View Opening &rarr;</a>` : ""}
-      </div>
+      <h3 style="font-size:15px;color:#0f172a;margin:18px 0 8px 0;">${escapeHtml(groupName)}</h3>
+      <ul style="padding-left:18px;margin:0 0 12px 0;font-size:13.5px;color:#1e293b;">
+        ${rowsHtml}
+      </ul>
     `;
   })
   .join("");
-
-const searchLinksHtml = parsed.searchLinks.length
-  ? `
-    <h3 style="font-size:15px;color:#0f172a;margin:20px 0 8px 0;">Quick Job-Board Searches</h3>
-    <ul style="padding-left:18px;margin:0;color:#334155;font-size:13px;line-height:1.7;">
-      ${parsed.searchLinks
-        .filter((item) => /^https?:\/\//i.test(item.url || ""))
-        .map((item) => `<li><a href="${escapeHtml(item.url)}" style="color:#1d4ed8;">${escapeHtml(item.label)}</a></li>`)
-        .join("")}
-    </ul>
-  `
-  : "";
-
-const noticeHtml = parsed.degraded
-  ? `<div style="border:1px solid #f59e0b;background:#fffbeb;color:#92400e;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px;">
-       Gemini search could not return structured jobs today (${escapeHtml(parsed.errorNote)}). Use the portal links below to check fresh openings.
-     </div>`
-  : "";
 
 const checklist =
   Array.isArray(parsed.filterChecklist) && parsed.filterChecklist.length
     ? parsed.filterChecklist
     : defaultFilterChecklist;
 
-const disclaimerText = parsed.disclaimer || defaultDisclaimer;
-
 const checklistHtml = `
-  <h3 style="font-size:15px;color:#0f172a;margin:22px 0 8px 0;">Direct Filter Checklist</h3>
+  <h3 style="font-size:15px;color:#0f172a;margin:20px 0 8px 0;">Direct Filter Checklist</h3>
   <table style="width:100%;border-collapse:collapse;background:#ffffff;border:1px solid #e2e8f0;font-size:12px;color:#1e293b;">
     <thead>
       <tr style="background:#f1f5f9;text-align:left;">
@@ -259,6 +408,24 @@ const checklistHtml = `
   </table>
 `;
 
+const searchLinksHtml = parsed.searchLinks.length
+  ? `
+    <h3 style="font-size:15px;color:#0f172a;margin:20px 0 8px 0;">Portals to check for 24h filters (Raipur, Singapore, Canada)</h3>
+    <ul style="padding-left:18px;margin:0;color:#334155;font-size:13px;line-height:1.7;">
+      ${parsed.searchLinks
+        .filter((item) => /^https?:\/\//i.test(item.url || ""))
+        .map((item) => `<li>${escapeHtml(item.label)}: <a href="${escapeHtml(item.url)}" style="color:#1d4ed8;">${escapeHtml(item.url)}</a></li>`)
+        .join("")}
+    </ul>
+  `
+  : "";
+
+const noticeHtml = parsed.degraded
+  ? `<div style="border:1px solid #f59e0b;background:#fffbeb;color:#92400e;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:12.5px;">
+       Live Gemini search hit a quota/error limit today (${escapeHtml(parsed.errorNote)}), so saved snapshot leads are shown below.
+     </div>`
+  : "";
+
 const gapsHtml = parsed.gapsNote?.trim()
   ? `
     <div style="border-left:4px solid #64748b;background:#f1f5f9;padding:10px 14px;margin:16px 0;font-size:13px;color:#334155;">
@@ -268,40 +435,45 @@ const gapsHtml = parsed.gapsNote?.trim()
   : "";
 
 const htmlBody = `
-  <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:680px;margin:0 auto;padding:20px;background:#f8fafc;color:#0f172a;">
-    <h2 style="margin:0 0 4px 0;font-size:20px;color:#0f172a;">Daily Developer Job Digest</h2>
-    <p style="margin:0 0 12px 0;font-size:13px;color:#64748b;">${escapeHtml(today)} &bull; React Native, Expo, TypeScript, React, Node.js, Python, SQL Server, PostgreSQL &amp; ERP</p>
-    <p style="margin:0 0 16px 0;padding:10px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12.5px;line-height:1.5;color:#78350f;">
-      ${escapeHtml(disclaimerText)}
+  <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:680px;margin:0 auto;padding:20px;background:#ffffff;color:#0f172a;">
+    <p style="margin:0 0 10px 0;font-size:14px;">Hi Rahul,</p>
+    <p style="margin:0 0 14px 0;font-size:13.5px;line-height:1.5;color:#334155;">
+      ${escapeHtml(parsed.disclaimer || defaultDisclaimer)}
     </p>
     ${noticeHtml}
-    ${jobCardsHtml}
+    ${groupedJobsHtml}
     ${gapsHtml}
     ${checklistHtml}
     ${searchLinksHtml}
   </div>
 `;
 
+const plainTextGroups = groupOrder
+  .map((groupName) => {
+    const items = parsed.jobs.filter((job) => normalizeGroup(job) === groupName);
+    if (!items.length) return "";
+    const lines = items.map((job) => {
+      const stackStr = Array.isArray(job.stack) && job.stack.length ? ` [${job.stack.join(", ")}]` : "";
+      const descStr = job.description ? `\n  ${job.description}` : "";
+      return `- ${job.title} — ${job.company} (${job.location})${stackStr} · ${job.url || "N/A"}${descStr}`;
+    });
+    return `${groupName}\n\n${lines.join("\n")}`;
+  })
+  .filter(Boolean)
+  .join("\n\n");
+
 const plainTextBody = [
-  disclaimerText,
+  "Hi Rahul,",
   "",
-  parsed.jobs.length
-    ? parsed.jobs
-        .map(
-          (job, idx) =>
-            `${idx + 1}. ${job.title} — ${job.company} (${job.location})\n` +
-            `   Posted: ${job.posted || "Unverified"}\n` +
-            `   Stack: ${(job.stack || []).join(", ")}\n` +
-            `   ${job.description}\n` +
-            `   Link: ${job.url || "N/A"}`
-        )
-        .join("\n\n")
-    : "No structured jobs returned in this pass.",
+  parsed.disclaimer || defaultDisclaimer,
+  parsed.degraded ? `\nNote: Live Gemini search hit quota/error (${parsed.errorNote}); showing snapshot leads.` : "",
+  "",
+  plainTextGroups,
   parsed.gapsNote?.trim() ? `\nVerification Gaps: ${parsed.gapsNote.trim()}` : "",
   "\nDirect Filter Checklist:\n" +
     checklist.map((r) => `- ${r.region} | ${r.portal} (${r.portalUrl}): ${r.filter}`).join("\n"),
   parsed.searchLinks.length
-    ? "\nQuick Job-Board Searches:\n" +
+    ? "\nPortals to check for 24h filters (Raipur, Singapore, Canada):\n" +
       parsed.searchLinks.map((l) => `- ${l.label}: ${l.url}`).join("\n")
     : ""
 ]
@@ -319,7 +491,7 @@ const transporter = nodemailer.createTransport({
 await transporter.sendMail({
   from: `"Daily Developer Job Digest" <${gmailUser}>`,
   to: recipientEmail,
-  subject: `Daily Developer Job Digest (${today}) — ${parsed.jobs.length} Roles`,
+  subject: `Daily Dev Job Leads — React Native, TypeScript, Node.js, Python & ERP (${today})`,
   text: plainTextBody,
   html: htmlBody
 });
