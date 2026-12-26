@@ -1,12 +1,14 @@
 import nodemailer from "nodemailer";
 
 const apiKey = process.env.GEMINI_API_KEY;
-const mailUser = process.env.GMAIL_USER;
+const gmailUser = process.env.GMAIL_USER;
 const gmailPass = process.env.GMAIL_PASS;
 const recipientEmail = process.env.RECIPIENT_EMAIL || gmailUser;
 
 if (!apiKey || !gmailUser || !gmailPass || !recipientEmail) {
-  throw new Error("Missing required environment variables (GEMINI_API_KEY, GMAIL_USER, GMAIL_PASS, RECIPIENT_EMAIL).");
+  throw new Error(
+    "Missing required environment variables (GEMINI_API_KEY, GMAIL_USER, GMAIL_PASS, RECIPIENT_EMAIL)."
+  );
 }
 
 const today = new Date().toLocaleDateString("en-US", {
@@ -48,22 +50,50 @@ Rules:
 - Keep descriptions concise, concrete, and informative.
 `.trim();
 
-const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const fallbackSearchLinks = [
+  { label: "Naukri — React Native Jobs", url: "https://www.naukri.com/react-native-jobs" },
+  { label: "Naukri — Full Stack React Jobs", url: "https://www.naukri.com/full-stack-react-developer-jobs" },
+  { label: "Indeed India — React Native & Expo", url: "https://in.indeed.com/q-react-native-expo-jobs.html" },
+  { label: "Jobstreet Singapore — React Native Remote", url: "https://sg.jobstreet.com/react-native-remote-jobs" },
+  { label: "Arc.dev — Remote React Native", url: "https://arc.dev/remote-jobs/react-native" }
+];
+
+const extractJsonObject = (text) => {
+  const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error("No valid JSON object found in response.");
+  }
+};
+
+const models = ["gemini-3.6-flash", "gemini-3.5-flash"];
 let parsed = null;
 let lastError = null;
 
 for (const model of models) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }]
-    })
-  });
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }]
+      })
+    });
 
-  if (res.ok) {
+    if (!res.ok) {
+      const bodyText = await res.text();
+      lastError = new Error(`Gemini request failed on ${model} (${res.status}): ${bodyText.slice(0, 300)}`);
+      continue;
+    }
+
     const data = await res.json();
     const rawText = (data?.candidates?.[0]?.content?.parts || [])
       .filter((p) => !p.thought)
@@ -71,27 +101,31 @@ for (const model of models) {
       .join("\n")
       .trim();
 
-    const cleaned = rawText
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-
-    try {
-      const candidate = JSON.parse(cleaned);
-      if (Array.isArray(candidate?.jobs) && candidate.jobs.length > 0) {
-        parsed = candidate;
-        break;
-      }
-    } catch (err) {
-      lastError = new Error(`Failed to parse JSON from ${model}: ${err.message}\nRaw: ${rawText.slice(0, 400)}`);
+    const candidate = extractJsonObject(rawText);
+    if (Array.isArray(candidate?.jobs) && candidate.jobs.length > 0) {
+      parsed = {
+        jobs: candidate.jobs,
+        searchLinks: Array.isArray(candidate.searchLinks) && candidate.searchLinks.length
+          ? candidate.searchLinks
+          : fallbackSearchLinks,
+        degraded: false
+      };
+      break;
     }
-  } else {
-    lastError = new Error(`Gemini request failed on ${model} (${res.status}): ${await res.text()}`);
+    lastError = new Error(`Model ${model} returned empty jobs array.`);
+  } catch (err) {
+    lastError = err;
   }
 }
 
 if (!parsed) {
-  throw lastError || new Error("No structured job results returned.");
+  console.warn(`Falling back to portal digest: ${lastError?.message || "Unknown Gemini error"}`);
+  parsed = {
+    jobs: [],
+    searchLinks: fallbackSearchLinks,
+    degraded: true,
+    errorNote: lastError?.message || "Gemini API quota or transient error."
+  };
 }
 
 const escapeHtml = (str = "") =>
@@ -124,7 +158,7 @@ const jobCardsHtml = parsed.jobs
   })
   .join("");
 
-const searchLinksHtml = Array.isArray(parsed.searchLinks) && parsed.searchLinks.length
+const searchLinksHtml = parsed.searchLinks.length
   ? `
     <h3 style="font-size:15px;color:#0f172a;margin:20px 0 8px 0;">Quick Job-Board Searches</h3>
     <ul style="padding-left:18px;margin:0;color:#334155;font-size:13px;line-height:1.7;">
@@ -136,24 +170,33 @@ const searchLinksHtml = Array.isArray(parsed.searchLinks) && parsed.searchLinks.
   `
   : "";
 
+const noticeHtml = parsed.degraded
+  ? `<div style="border:1px solid #f59e0b;background:#fffbeb;color:#92400e;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px;">
+       Gemini search could not return structured jobs today (${escapeHtml(parsed.errorNote)}). Use the portal links below to check fresh openings.
+     </div>`
+  : "";
+
 const htmlBody = `
   <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:680px;margin:0 auto;padding:20px;background:#f8fafc;color:#0f172a;">
     <h2 style="margin:0 0 4px 0;font-size:20px;color:#0f172a;">Daily Developer Job Digest</h2>
     <p style="margin:0 0 18px 0;font-size:13px;color:#64748b;">${escapeHtml(today)} &bull; React Native, Expo, TypeScript, React, Node.js, Python, SQL Server, PostgreSQL &amp; ERP</p>
+    ${noticeHtml}
     ${jobCardsHtml}
     ${searchLinksHtml}
   </div>
 `;
 
-const plainTextBody = parsed.jobs
-  .map((job, idx) =>
-    `${idx + 1}. ${job.title} — ${job.company} (${job.location})\n` +
-    `   Posted: ${job.posted || "Recent"}\n` +
-    `   Stack: ${(job.stack || []).join(", ")}\n` +
-    `   ${job.description}\n` +
-    `   Link: ${job.url || "N/A"}`
-  )
-  .join("\n\n");
+const plainTextBody = parsed.jobs.length
+  ? parsed.jobs
+      .map((job, idx) =>
+        `${idx + 1}. ${job.title} — ${job.company} (${job.location})\n` +
+        `   Posted: ${job.posted || "Recent"}\n` +
+        `   Stack: ${(job.stack || []).join(", ")}\n` +
+        `   ${job.description}\n` +
+        `   Link: ${job.url || "N/A"}`
+      )
+      .join("\n\n")
+  : `Fallback portal links:\n${parsed.searchLinks.map((l) => `- ${l.label}: ${l.url}`).join("\n")}`;
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -164,9 +207,9 @@ const transporter = nodemailer.createTransport({
 });
 
 await transporter.sendMail({
-  from: `"Daily Dev Job Digest" <${gmailUser}>`,
+  from: `"Daily Developer Job Digest" <${gmailUser}>`,
   to: recipientEmail,
-  subject: `Daily Dev Job Digest (${today}) — ${parsed.jobs.length} Roles`,
+  subject: `Daily Developer Job Digest (${today}) — ${parsed.jobs.length} Roles`,
   text: plainTextBody,
   html: htmlBody
 });
